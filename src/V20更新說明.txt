@@ -1,0 +1,22 @@
+﻿LengthReport V20－連續半形空格檔名測試版
+
+主檔名允許英文字母、數字、底線 _、連字號 -、中間的半形空格（可以連續）。
+例如 ABC  Rev   A.brd 可以。開頭與結尾不可有空格。
+句點、中文、全形空格、Tab、換行及其他特殊字元仍不支援；副檔名 .brd 不計入。
+違反時會顯示中文警告，明確說明中間可連續、開頭與結尾不可以。
+
+本版同步更新三處檔名檢查。原始板名、CM 選取名稱及 Excel 檔名不刪除或合併空格。
+HTML 解析僅對第一筆 Dsn 的 Name 欄保留內部空格，將 HTML 不換行空格轉成半形空格；
+其餘欄位保留舊版處理。來源板名仍須精確比對，不以合併空格方式放寬驗證。
+若 Allegro 匯出的 HTML 本身已合併空格，會停止發布並報板名不一致，不能猜測原名。
+四頁 currentChanged、Analyze 次數、展開、覆蓋及配線警告流程不變。
+
+安裝：等待現有匯出完成，完整資料夾放到 C:/Cadence/LengthReport_v20。
+Allegro 命令列輸入：
+skill load("C:/Cadence/LengthReport_v20/lengthreport.il")
+再執行 llexport。若下拉選單或 allegro.ilinit 載入舊版，需同步更新路徑。
+自訂安裝位置修改 .il 開頭 llexport_home，保留 ASCII、無 BOM。
+
+此處只做離線規則、解析邏輯及差異檢查，未執行 Windows／Allegro 實機測試。
+請用含兩個／三個連續空格的 BRD 副本測試，確認四頁數值及檔名正確。
+CM 能否精確選取帶連續空格的板名仍需實機驗證。V19 保留，可重新載入退回。

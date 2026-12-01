@@ -1,0 +1,23 @@
+﻿V17 離線驗證範圍
+
+1. PowerShell 檔案全部完成語法解析。
+2. SKILL 括號／字串結構解析；受限產生器比對確認四頁重播僅保留
+   V16 的四筆 currentChanged 變更（版本註解除外），每頁一次 Analyze。
+3. 模擬 unknown／no-disconnected／incomplete／no-path 的快照解析。
+   錯板名、矛盾計數、無效計數均拒絕。
+4. 模擬訊息框：YesNo、Warning、預設 Button2（否）；否取消，
+   未知狀態選是仍維持 strict；未連通狀態選是才進入草稿。
+5. 使用使用者 length_work(4).7z 的實際四頁 HTML 測試，但配線快照
+   是測試用模擬資料，不是從此使用者 BRD 實測取得。
+   - strict：700 筆約束 PPr、Actual 0，正確攔下。
+   - unknown：同樣攔下。
+   - 明確核准 incomplete 草稿：保留缺值，完成轉檔及逐格值／色彩驗證。
+6. 獨立讀取 XLSX XML：四頁 A1 均有 [草稿]，A3 有警告；
+   700 筆約束 PPr 的 Actual 均仍空白，未填零或偽造數值。
+7. 草稿 _DRAFT 與 _DRAFT_A 另名、原正常報表保留、進度結果警告。
+8. 原 V14 ZIP 與 V16 ZIP 未修改。
+
+未驗證
+Windows PowerShell 5.1 實機訊息框、Allegro SKILL 真正執行、
+17.4／25.1 讀取 DB 分支的結果、各頁 Analyze 是否生效／完成。
+Linux PowerShell／靜態檢查不能取代上述真機測試。

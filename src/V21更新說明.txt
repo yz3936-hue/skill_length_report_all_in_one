@@ -1,0 +1,7 @@
+V21：依 Allegro 17.4 S037 手動錄製修正 CM 板名定位。
+四頁選取板名列保留原大小寫與空格；右鍵列識別碼轉大寫且每個空格各換一個底線。
+不修改 BRD 或 Excel 檔名。檔名限制、草稿警告及四頁各 Analyze 一次均不變。
+完整資料夾放到 C:/Cadence/LengthReport_v21；載入 lengthreport.il 後執行 llexport。
+現場驗證：重新開啟原測試板，不先手動 Analyze，查看本次 analysis_summary.txt。
+同板無空格對照值為 1521/1521，不是所有板子的通用門檻。
+目前僅離線比對錄製事件，未在 Allegro 實機驗證。

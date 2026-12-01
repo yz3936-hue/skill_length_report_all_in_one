@@ -1,0 +1,71 @@
+﻿LengthReport V21 — 配線狀態警告測試版（完整套件）
+
+這版做什麼
+1. 保留 V16 四頁 currentChanged 更新事件，每頁仍只 Analyze 一次。
+2. Analyze 前讀取目前 BRD 的 Net 連線分支與 path 物件，不改板檔、不切換 DRC。
+3. 偵測到多分支 Net：跳一般 Windows「是／否」警告，預設「否」。
+   「否」停止；「是」繼續產出未完成配線草稿。
+4. 未偵測到 Net 所屬 path 且有多分支 Net：另外提示可能尚未開始配線。
+5. 無法取得狀態：明確警告未知，詢問是否繼續，仍保留嚴格缺值攔截。
+
+安裝（先等所有匯出作業結束）
+本包與 V14/V16 分開，不要只複製單一 .il 或混用舊版 PowerShell。
+解壓縮，將完整 LengthReport_v21 資料夾放在：
+C:/Cadence/LengthReport_v21
+若使用其他位置，先以純文字編輯器修改 lengthreport.il 開頭的 llexport_home。
+路徑使用 /，不要把 .il 存成有 UTF-8 BOM 的格式；本包 .il 為純 ASCII。
+
+在 Allegro 命令列輸入（預設路徑）：
+skill load("C:/Cadence/LengthReport_v21/lengthreport.il")
+接著輸入：
+llexport
+
+若原本下拉選單已指向 llexport，載入本版後不用修改選單。
+若選單會先載入舊檔，需把該載入路徑改成 V21，否則仍會執行舊版。
+確定測試後，才把 allegro.ilinit 的 load 路徑改成新 .il。
+本版不是 V16 的附加檔，不需要先載入 V14，也不要再輸入 llexportalltest。
+
+警告與輸出
+未完成配線時，只有明確選「是」才允許草稿。警告會先說明：
+即使 Relative Delay 缺值也可能發布，不能視為 Analyze 已成功。
+草稿每頁 A1 有 [草稿]，A3 有中文配線／分析未確認說明，保留原數值及空白。
+草稿放在 BRD 同層 length，檔名：板名_length_DRAFT.xlsx。
+同名仍詢問覆蓋，選否依序為板名_length_DRAFT_A.xlsx、_B.xlsx…。
+草稿與正常板名_length.xlsx 分開，避免覆蓋完整報表。
+進度視窗及最後通知也會顯示草稿警告。
+其他失敗（錯板名、缺頁、格式／數值驗證、檔案鎖定等）仍停止發布。
+
+缺值攔截怎麼改
+仍計算及記錄 Relative Delay 原本的缺值門檻。
+只有「多分支 Net」且已明確同意草稿時，才允許帶缺值輸出標記草稿。
+未偵測到多分支或狀態未知時，不放行原本會被攔下的缺值報表。
+錯誤訊息不再把空白直接歸因為分析失敗，而會提醒可能未配線／未連通／分析未完成。
+
+判斷限制（重要）
+多個 branch 表示 Net 仍有互不連通的物件群；也可能涉及刻意隔離或殘線。
+這是保守警告，不等於 Display Status 的精確未接點數，也不是配線完成率。
+零 path 不代表絕對完全沒配線：有些連接可以由 shape 或直接接觸完成。
+path 數包含 Net 內的 path 物件，可能含 thermal／symbol etch；不是人工走線段數。
+未偵測到多分支不等於板子已完成、DRC 通過或每個約束都有正確資料。
+某個 Net 未連通也不能證明其他已接通群組的 Actual 缺值一定正常。
+草稿因此一律標註分析結果未確認，不能當作正式驗收依據。
+四頁 currentChanged 仍屬測試性套用，不保證修復 Analyze 或顯示原生 Analysis 視窗。
+本版沒有新增四頁全面完整性檢查，既有主要攔截仍為 Relative Delay。
+
+測試與回傳
+我方已做 PowerShell 語法檢查、模擬狀態判讀、實際附檔 HTML 的轉檔回歸，
+未在 Windows／Allegro 17.4 或 25.1 真機執行，請先用非正式交付測試。
+建議先用已知未配線板測：警告→否，確認未開始 Analyze；再執行選是看草稿。
+再用已知已配線板、不先手動 Analyze 測試，與手動四頁結果比對。
+診斷在 BRD 同層 length_work/run_XXX：新增 routing_state.txt、routing_decision.txt。
+請提供整個新 run 資料夾；不要只憑最後成功視窗認定資料完整。
+
+還原
+無匯出執行時，重新載入原 V14 lengthreport.il，或重啟原設定的 Allegro。
+V14、V16 原始套件均未修改。
+
+實作依據（Cadence 官方社群，仍需各版本實測）
+連線分支／NO_RAT：
+https://community.cadence.com/cadence_technology_forums/pcb-design/f/allegro-x-scripting-skill/46992/how-can-i-used-skill-to-count-unconnect-with-no_rat
+Net／branch／path 唯讀遍歷：
+https://community.cadence.com/cadence_technology_forums/pcb-design/f/pcb-design/13762/getting-cline-seg-list-and-cline-seg-data-and-saving-user-data-settings

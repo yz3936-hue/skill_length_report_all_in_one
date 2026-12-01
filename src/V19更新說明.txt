@@ -1,0 +1,27 @@
+﻿LengthReport V19－中間單一半形空格測試版（完整套件）
+
+以 V18 嚴格檔名修訂版為基礎，只新增中間單一半形空格。
+允許：ABC Rev A.brd、ABC_5_0.brd、A B C.brd。
+不允許：ABC  Rev.brd（連續空格）、開頭／結尾空格、全形空格、Tab。
+句點、中文、括號及其他特殊字元仍不支援；副檔名 .brd 不計入。
+不會自動 Trim、改名或替換空格，Excel 輸出保留原板名。
+保留中文警告、三處一致的檔名檢查與來源板名驗證。
+四頁 currentChanged、每頁一次 Analyze、展開、覆蓋／占用檢查及配線警告不變。
+
+安裝：等待原有匯出結束，將完整 LengthReport_v19 放在 C:/Cadence。
+Allegro 輸入：
+skill load("C:/Cadence/LengthReport_v19/lengthreport.il")
+再執行 llexport。下拉選單或 allegro.ilinit 如會載入舊版，請一併更新路徑。
+自訂位置修改 .il 的 llexport_home，保留 ASCII、無 BOM 格式。
+
+風險及驗證限制
+既有 CM replay 的板名欄位與命令路徑已有雙引號；PowerShell 以變數傳參。
+但 CM 是否將帶空格的主檔名原樣顯示，仍須 Allegro 17.4／25.1 實機確認。
+HTML 解析會合併連續空白，故本版刻意不開放連續空格，避免身分比對不一致。
+保留板名不一致時停止發布的檢查，不以移除空格方式繞過。
+離線檢查不能證明四頁分析完成；此處未執行 Windows／Allegro 實機測試。
+
+建議先以帶空格的 BRD 副本、不先手動 Analyze 測試，確認四頁與手動結果一致。
+另測同名選否產生 _A、同名覆蓋、Excel 開啟時的占用提醒。
+若失敗請保留該次 length_work/run_XXX 供比對，勿刪除。
+V18 保持不變，可重新載入 V18 的 lengthreport.il 退回。

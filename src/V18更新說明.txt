@@ -1,0 +1,16 @@
+﻿LengthReport V18 修訂版－取消句點支援，保留中文警告
+
+本版取代先前 V18 句點測試版，恢復 V17 的主檔名字元限制。
+只允許 A-Z、a-z、0-9、底線 _、連字號 -。
+句點、空白、中文、括號及其他特殊字元不支援；副檔名 .brd 不計入。
+例如 ABC_5_0.brd 可以，ABC_5.0.brd 不可以。不會自動修改原始 BRD 名稱。
+檔名及路徑警告保留中文。四頁分析、更新事件、展開及草稿警告維持不變。
+
+安裝：等待現有匯出結束，以本包完整 LengthReport_v18 取代先前 V18 工具資料夾。
+不要只替換 .il 或混用舊版 PS1。
+預設位置 C:/Cadence/LengthReport_v18，Allegro 命令列輸入：
+skill load("C:/Cadence/LengthReport_v18/lengthreport.il")
+再執行 llexport。已指向 V18 的路徑不需要更改。
+自訂安裝位置請修改 .il 開頭 llexport_home，保留 ASCII、無 BOM 格式。
+
+已做離線規則及流程差異檢查，尚未在 Windows／Allegro 實機執行。
