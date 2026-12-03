@@ -1,4 +1,23 @@
-﻿V22 離線驗證範圍
+﻿V22 實機驗證（2026-12-03，Allegro 17.4-2019 S037）
+
+板子：X3_E3S_16B154_5LP5x32b_PFail_V1_261016A
+測試：只勾約束四頁（Physical／Spacing 的 CSet 與 Net All Layers）執行 llexport。
+結果：勾選視窗、CM 重播、展開、Show All Columns、HTML 匯出、轉檔與逐格驗證、存檔皆正常；
+      四頁 HTML 於 23:26:20–23:26:32 匯出完成，輸出 板名_length.xlsx（非草稿）。
+比對：與同板手動匯出 HTML 逐格比對，數值與文字 0 格不同。
+  Phys CSet All Layers    120 列 × 19 欄
+  Phys Net All Layers     2654 列 × 25 欄
+  Spacing CSet All Layers 307 列 × 101 欄（手動版誤藏 SMD Pin To 只有 91 欄；共有 91 欄全部一致，自動版補齊 10 欄）
+  Spacing Net All Layers  2654 列 × 101 欄
+使用者確認結果正確。
+
+尚未實機驗證
+- 8 頁全勾（線長頁＋約束頁混合；配線警告、線長頁 Analyze）
+- 勾選視窗按「取消」不開始匯出
+- 其他板子／其他電腦的 CM 介面編號（58／63／167／638）是否相同
+- Allegro 25.1
+
+V22 離線驗證範圍
 
 1. 使用者提供 Allegro 17.4 S037 錄製檔 261203A.scr 與同板 4 份 HTML。
 2. 錄製解析：取得四頁的樹狀路徑與檢視編號（58／63／167／638）；

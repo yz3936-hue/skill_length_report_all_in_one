@@ -11,4 +11,5 @@
   Spacing column group stop publication.
 - Constraint-only runs skip the routing question and never produce a DRAFT.
 - One workbook, one sheet per selected page. Selection is remembered per Windows user.
-- Offline tested only; Windows UI and Allegro 17.4/25.1 require user validation.
+- Constraint-only run verified on Allegro 17.4 S037 (cell-by-cell match with manual export).
+  Mixed Electrical+constraint run, cancel, other boards and 25.1 still need validation.
