@@ -12,7 +12,10 @@ try {
     $noticeReady=$true
     . (Join-Path $PSScriptRoot 'LengthReport-Files.ps1')
     $JobDirectory=(Get-Item -LiteralPath $JobDirectory).FullName
-    Write-Status 'validating' 'Validating the four HTML exports.'
+    Write-Status 'validating' 'Validating the selected HTML exports.'
+    . (Join-Path $PSScriptRoot 'LengthReport-Select.ps1') -DefinitionsOnly
+    $pages=@(Read-LengthSelection $JobDirectory)
+    $electrical=@($pages | Where-Object { $_.Kind -eq 'E' }).Count -gt 0
     $request=[IO.File]::ReadAllLines((Join-Path $JobDirectory 'request.txt'),[Text.Encoding]::Default)
     if ($request.Count -ne 3 -or $request[2] -notmatch '^\d+$') { throw '匯出請求格式不正確，請重新執行匯出。' }
     if ($request[1] -notmatch '^[A-Za-z0-9_-]+(?: +[A-Za-z0-9_-]+)*\z') { throw 'BRD 主檔名只允許英文字母、數字、底線 _、連字號 -、中間半形空格（可連續）；不支援句點、中文或其他特殊字元，也不可有開頭或結尾空格。副檔名 .brd 不計入主檔名。' }
@@ -21,28 +24,32 @@ try {
     . (Join-Path $PSScriptRoot 'LengthReport-Routing.ps1')
     $routing=Read-LengthRouting $JobDirectory $request[1]
     $approval=[IO.File]::ReadAllText((Join-Path $JobDirectory 'routing_decision.txt')).Trim()
-    if ($approval -notin 'continue-strict','continue-draft') { throw 'Routing preflight was not approved.' }
-    $draft=$approval -eq 'continue-draft'
-    if ($draft -ne ($routing.State -in 'incomplete','no-path')) { throw 'Routing decision does not match snapshot.' }
-    $routingWarning=Get-LengthRoutingBanner $routing
+    if ($electrical) {
+        if ($approval -notin 'continue-strict','continue-draft') { throw 'Routing preflight was not approved.' }
+        $draft=$approval -eq 'continue-draft'
+        if ($draft -ne ($routing.State -in 'incomplete','no-path')) { throw 'Routing decision does not match snapshot.' }
+        $routingWarning=Get-LengthRoutingBanner $routing
+    } else {
+        # Constraint pages only: no routing question, no Analyze, never a draft.
+        if ($approval -cne 'continue-constraint') { throw 'Constraint-only export decision is missing.' }
+        $draft=$false
+        $routingWarning='只匯出約束設定頁（Physical／Spacing）：未執行 Analyze，數值為 CM 匯出當下的設定。'
+    }
     $replaySeconds=((Get-Item -LiteralPath (Join-Path $JobDirectory 'replay.finished')).LastWriteTimeUtc-(Get-Item -LiteralPath (Join-Path $JobDirectory 'request.txt')).LastWriteTimeUtc).TotalSeconds
     [IO.File]::WriteAllText((Join-Path $JobDirectory 'stage_timing.txt'),("Native replay elapsed (includes queue, Analyze and HTML export; not independent completion proof): {0:0.0} s" -f $replaySeconds),[Text.Encoding]::UTF8)
     $htmlFolder=Join-Path $JobDirectory 'html'
-    $expected=[ordered]@{
-        '01_MinMax.html'='Min/Max Propagation Delays'
-        '02_TotalEtch.html'='Total Etch Length'
-        '03_DifferentialPair.html'='Differential Pair'
-        '04_RelativeDelay.html'='Relative Propagation Delay'
-    }
     $files=@(Get-ChildItem -LiteralPath $htmlFolder -File | Where-Object {$_.Extension -in '.htm','.html'})
-    if ($files.Count -ne 4) { throw "Expected four HTML files, found $($files.Count)." }
-    foreach ($entry in $expected.GetEnumerator()) {
-        $path=Join-Path $htmlFolder $entry.Key
+    if ($files.Count -ne $pages.Count) { throw "Expected $($pages.Count) HTML files, found $($files.Count)." }
+    foreach ($page in $pages) {
+        $path=Join-Path $htmlFolder $page.File
+        if (![IO.File]::Exists($path)) { throw "Missing selected worksheet export: $($page.File)" }
         $text=[IO.File]::ReadAllText($path)
         $match=[regex]::Match($text,'Worksheet Name\s*:\s*([^<]+)')
-        if (!$match.Success) { throw "Worksheet identity missing: $($entry.Key)" }
-        $title=$match.Groups[1].Value.Trim().Split('\')[-1]
-        if ($title -cne $entry.Value) { throw "Wrong worksheet: $($entry.Key)" }
+        if (!$match.Success) { throw "Worksheet identity missing: $($page.File)" }
+        $full=([regex]::Replace($match.Groups[1].Value,'\s+',' ')).Trim()
+        # Electrical pages keep the V21 last-segment check; constraint pages need the full CM path.
+        if ($page.Identity.Contains('\')) { $ok=$full -ceq $page.Identity } else { $ok=$full.Split('\')[-1] -ceq $page.Identity }
+        if (!$ok) { throw "Wrong worksheet: $($page.File) contains $full" }
     }
     $boardFolder=[IO.Path]::GetDirectoryName($request[0])
     if (![IO.Path]::IsPathRooted($boardFolder) -or !(Test-Path -LiteralPath $request[0] -PathType Leaf)) { throw 'The original BRD path is unavailable.' }
@@ -62,7 +69,9 @@ try {
     $powerShell=Join-Path $PSHOME 'powershell.exe'
     if (!(Test-Path -LiteralPath $powerShell)) { $powerShell=Join-Path $PSHOME 'pwsh' }
     if (!(Test-Path -LiteralPath $powerShell -PathType Leaf)) { throw 'PowerShell executable not found.' }
-    & $powerShell -NoLogo -NoProfile -ExecutionPolicy Bypass -File $converter -InputFolder $htmlFolder -OutputFolder $JobDirectory -ExpectedBoardName $request[1] -OutputName $outputName -RequireAll -RequireAnalysisResults -RoutingJobDirectory $JobDirectory
+    $convertArgs=@('-NoLogo','-NoProfile','-ExecutionPolicy','Bypass','-File',$converter,'-InputFolder',$htmlFolder,'-OutputFolder',$JobDirectory,'-ExpectedBoardName',$request[1],'-OutputName',$outputName,'-ExpectedCount',[string]$pages.Count)
+    if ($electrical) { $convertArgs+=@('-RequireAnalysisResults','-RoutingJobDirectory',$JobDirectory) }
+    & $powerShell @convertArgs
     if ($LASTEXITCODE -ne 0) {
         $log=Join-Path $JobDirectory 'conversion_log.txt'
         $reason=''

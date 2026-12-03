@@ -1,4 +1,9 @@
-﻿LengthReport V21 — 配線狀態警告測試版（完整套件）
+﻿LengthReport V22 — 匯出頁面可勾選＋Physical／Spacing 四頁（完整套件）
+
+V22 新增（詳見 V22更新說明.txt）
+- 執行 llexport 後先跳「選擇要匯出的頁面」視窗，可勾選線長四頁與 Physical／Spacing 的 All Layers 四頁。
+- 約束頁不跑 Analyze；只勾約束頁時不跳配線警告。
+- 下面「這版做什麼」第 1–5 點是線長頁沿用 V21 的行為。
 
 這版做什麼
 1. 保留 V16 四頁 currentChanged 更新事件，每頁仍只 Analyze 一次。
@@ -10,18 +15,18 @@
 
 安裝（先等所有匯出作業結束）
 本包與 V14/V16 分開，不要只複製單一 .il 或混用舊版 PowerShell。
-解壓縮，將完整 LengthReport_v21 資料夾放在：
-C:/Cadence/LengthReport_v21
+解壓縮，將完整 LengthReport_v22 資料夾放在：
+C:/Cadence/LengthReport_v22
 若使用其他位置，先以純文字編輯器修改 lengthreport.il 開頭的 llexport_home。
 路徑使用 /，不要把 .il 存成有 UTF-8 BOM 的格式；本包 .il 為純 ASCII。
 
 在 Allegro 命令列輸入（預設路徑）：
-skill load("C:/Cadence/LengthReport_v21/lengthreport.il")
+skill load("C:/Cadence/LengthReport_v22/lengthreport.il")
 接著輸入：
 llexport
 
 若原本下拉選單已指向 llexport，載入本版後不用修改選單。
-若選單會先載入舊檔，需把該載入路徑改成 V21，否則仍會執行舊版。
+若選單會先載入舊檔，需把該載入路徑改成 V22，否則仍會執行舊版。
 確定測試後，才把 allegro.ilinit 的 load 路徑改成新 .il。
 本版不是 V16 的附加檔，不需要先載入 V14，也不要再輸入 llexportalltest。
 

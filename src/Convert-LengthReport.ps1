@@ -1,9 +1,9 @@
-﻿# LengthReport v0.21 - offline HTML conversion verification; Windows PowerShell 5.1.
+﻿# LengthReport v0.22 - offline HTML conversion verification; Windows PowerShell 5.1.
 # Does not control Allegro, run Analyze, or expand Constraint Manager rows.
 [CmdletBinding()]
 param([string]$InputFolder = (Join-Path $PSScriptRoot 'input'),
       [string]$OutputFolder = (Join-Path $PSScriptRoot 'output'),
-      [string]$ExpectedBoardName, [string]$OutputName, [switch]$RequireAll, [switch]$RequireAnalysisResults,
+      [string]$ExpectedBoardName, [string]$OutputName, [switch]$RequireAll, [int]$ExpectedCount = 0, [switch]$RequireAnalysisResults,
       [string]$RoutingJobDirectory)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2
@@ -76,9 +76,22 @@ function Read-Report([string]$Path) {
     $titleMatch = [regex]::Match($text, 'Worksheet Name\s*:\s*([^<]+)')
     $tableMatch = [regex]::Match($text, '(?s)<table\b.*?</table>')
     if (!$titleMatch.Success -or !$tableMatch.Success) { throw "Not a supported CM report: $Path" }
-    $title = (Clean $titleMatch.Groups[1].Value).Split('\')[-1]
+    $fullTitle = Clean $titleMatch.Groups[1].Value
+    $title = $fullTitle.Split('\')[-1]
     $names = @{'Relative Propagation Delay'='Relative Delay';'Differential Pair'='Differential Pair';'Total Etch Length'='Total Etch Length';'Min/Max Propagation Delays'='MinMax Prop Delay'}
-    if (!$names.ContainsKey($title)) { throw "Unsupported worksheet: $title" }
+    # V22 constraint pages all end in "All Layers"; identify them by the full CM path only.
+    $constraintNames = @{
+        'Physical\Physical Constraint Set\All Layers\All Layers'='Phys CSet All Layers'
+        'Physical\Net\All Layers\All Layers'='Phys Net All Layers'
+        'Spacing\Spacing Constraint Set\All Layers\All Layers'='Spacing CSet All Layers'
+        'Spacing\Net\All Layers\All Layers'='Spacing Net All Layers'
+    }
+    $constraint = $constraintNames.ContainsKey($fullTitle)
+    if ($constraint) {
+        $sheetName = $constraintNames[$fullTitle]
+        $title = (($fullTitle.Split('\') | Select-Object -First 3) -join ' / ')
+    } elseif ($names.ContainsKey($title)) { $sheetName = $names[$title] }
+    else { throw "Unsupported worksheet: $fullTitle" }
     $settings = New-Object Xml.XmlReaderSettings
     $settings.DtdProcessing = [Xml.DtdProcessing]::Prohibit
     $settings.XmlResolver = $null
@@ -88,6 +101,9 @@ function Read-Report([string]$Path) {
     try { $doc.Load($reader) } finally { $reader.Dispose() }
     $trs = @($doc.SelectNodes('/table/tr'))
     if ($trs.Count -lt 5) { throw "Missing CM data rows: $Path" }
+    if ($constraint -and [regex]::IsMatch($tableMatch.Value,'class="[^"]*\btriangle-transposed-collapsed\b')) {
+        throw "CM 列未全部展開：$title。請確認 Expand All Rows 已執行；未發布。"
+    }
     $width = $trs[3].ChildNodes.Count
     $grid = @{}; $colorGrid=@{}
     for ($r=0; $r -lt 3; $r++) {
@@ -126,6 +142,14 @@ function Read-Report([string]$Path) {
         }
         $headerColors.Add($hc)
     }
+    if ($constraint -and $fullTitle -like 'Spacing\*') {
+        # Show All Columns must leave every Spacing column group open (recording 261203A hid SMD Pin To once).
+        foreach ($group in 'Line To','Thru Pin To','SMD Pin To','Test Pin To','Thru Via To','BB Via To','Test Via To','Shape To','Bond Finger To','Hole To') {
+            $n=0
+            for ($c=0;$c -lt $width;$c++) { if ($grid["0,$c"] -ceq $group) { $n++ } }
+            if ($n -lt 2) { throw "Spacing 欄位群組未完全展開或缺少：$group（$title）。請確認 Show All Columns；未發布。" }
+        }
+    }
     $rows=New-Object 'System.Collections.Generic.List[object]'
     $cellColors=New-Object 'System.Collections.Generic.List[object]'
     $stripe='FFFFFFFF'
@@ -135,7 +159,7 @@ function Read-Report([string]$Path) {
     $rows=$fast.Rows;$cellColors=$fast.CellColors
     if ($rows[0][0] -ne 'Dsn') { throw 'Missing top-level Dsn row.' }
     $date=Clean ([regex]::Match($text,'Date/Time\s*:\s*([^<]+)').Groups[1].Value)
-    return [pscustomobject]@{File=[IO.Path]::GetFileName($Path);Title=$title;Sheet=$names[$title];Headers=$headers;HeaderColors=$headerColors;Rows=$rows;CellColors=$cellColors;UniqueColors=$fast.Colors;Width=$width;Board=$rows[0][2];Date=$date}
+    return [pscustomobject]@{File=[IO.Path]::GetFileName($Path);Title=$title;FullTitle=$fullTitle;Constraint=$constraint;Note=$null;Sheet=$sheetName;Headers=$headers;HeaderColors=$headerColors;Rows=$rows;CellColors=$cellColors;UniqueColors=$fast.Colors;Width=$width;Board=$rows[0][2];Date=$date}
 }
 try {
     if (!( 'LRFast' -as [type])) {
@@ -151,7 +175,7 @@ try {
     . (Join-Path $PSScriptRoot 'lengthreport_xlsx.ps1')
     New-Item -ItemType Directory -Path $OutputFolder -Force | Out-Null
     $OutputFolder=(Get-Item -LiteralPath $OutputFolder).FullName
-    Log 'LengthReport v0.21 - offline HTML to XLSX; no Excel installation required.'
+    Log 'LengthReport v0.22 - offline HTML to XLSX; no Excel installation required.'
     Log 'HTML source supplied by native CM replay or manual export; analysis synchronization is not independently verified.'
     if (!(Test-Path -LiteralPath $InputFolder -PathType Container)) { throw "Input folder not found: $InputFolder" }
     $files=@(Get-ChildItem -LiteralPath $InputFolder -File | Where-Object { $_.Extension -in '.html','.htm' } | Sort-Object Name)
@@ -169,6 +193,7 @@ try {
     $boards=@($reports.Board | Select-Object -Unique)
     if ($boards.Count -ne 1) { throw 'Different board names found. Convert only one board at a time.' }
     if ($RequireAll -and $reports.Count -ne 4) { throw 'All four distinct supported worksheets are required.' }
+    if ($ExpectedCount -gt 0 -and $reports.Count -ne $ExpectedCount) { throw "Expected $ExpectedCount selected worksheets, found $($reports.Count)." }
     if ($ExpectedBoardName) {
         foreach ($report in $reports) {
             $sourceBoard=($report.Board -replace '^-\s*','')
@@ -177,7 +202,10 @@ try {
     }
 
     $allowDraft=$false
-    $script:LengthReportBanner='LengthReport V21 | Blank stays blank. Routing and Analyze completion are not independently certified.'
+    $script:LengthReportBanner='LengthReport V22 | Blank stays blank. Routing and Analyze completion are not independently certified.'
+    foreach ($report in $reports) {
+        if ($report.Constraint) { $report.Note='LengthReport V22 | 約束設定值：CM 匯出當下的設定，未執行 Analyze；空白保留空白。' }
+    }
     if ($RoutingJobDirectory) {
         if (!$ExpectedBoardName) { throw 'ExpectedBoardName is required for a routing snapshot.' }
         . (Join-Path $PSScriptRoot 'LengthReport-Routing.ps1')
@@ -189,7 +217,7 @@ try {
         $script:LengthReportBanner=Get-LengthRoutingBanner $routing
         Log ("Routing snapshot: state=$($routing.State); total nets=$($routing.Nets); multi-branch nets=$($routing.Disconnected); paths=$($routing.Paths); draft approved=$allowDraft. This is not Analyze completion proof.")
         if ($allowDraft) {
-            foreach ($report in $reports) { $report.Title='[草稿] '+$report.Title }
+            foreach ($report in $reports) { if (!$report.Constraint) { $report.Title='[草稿] '+$report.Title } }
             Log 'WARNING: Explicitly approved incomplete-routing draft; blank results remain blank and are not certified.'
         }
     }

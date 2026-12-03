@@ -27,7 +27,7 @@ function Get-LengthRoutingBanner($Routing) {
         return "草稿：配線未完成／分析結果未確認；$($Routing.Disconnected) 個 Net 有多個連線分支。空白值保留，不代表零。"
     }
     if ($Routing.State -eq 'unknown') { return '警告：無法取得配線狀態；分析結果未確認，不代表配線已完成。' }
-    return 'LengthReport V17 | 未偵測到多分支 Net；不代表 DRC、配線或分析已完整驗證。'
+    return 'LengthReport V22 | 未偵測到多分支 Net；不代表 DRC、配線或分析已完整驗證。'
 }
 function Confirm-LengthRouting($r) {
         $decision='continue-strict'

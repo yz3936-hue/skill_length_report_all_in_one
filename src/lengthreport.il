@@ -1,16 +1,24 @@
-; LengthReport v0.21 - internal ASCII spaces filename test.
+; LengthReport v0.22 - selectable worksheets; adds four Physical/Spacing All Layers pages.
 ; Target: Allegro 17.4-2019 S037. ASCII source, no Excel COM.
-; UI object names are based on length_test.scr and ength_test_B.scr.
+; Electrical UI names: length_test.scr and ength_test_B.scr.
+; Physical/Spacing UI names: 261203A.scr (17.4 S037 manual recording).
 ; Change only this installation path, then load this file again.
-llexport_home = "C:/Cadence/LengthReport_v21"
+llexport_home = "C:/Cadence/LengthReport_v22"
 LRActive = nil
 LRSerial = 0
+; Fields: title, view key, view number, HTML file, kind, domain, folder.
+; Kind "E" = Electrical length page (Analyze). Kind "C" = constraint page (no Analyze).
 LRWorksheets = list(
-  list("Min/Max Propagation Delays" "Min/Max_Propagation_Delays" 28 "01_MinMax.html")
-  list("Total Etch Length" "Total_Etch_Length" 29 "02_TotalEtch.html")
-  list("Differential Pair" "Differential_Pair" 34 "03_DifferentialPair.html")
-  list("Relative Propagation Delay" "Relative_Propagation_Delay" 30 "04_RelativeDelay.html")
+  list("Min/Max Propagation Delays" "Min/Max_Propagation_Delays" 28 "01_MinMax.html" "E" "Electrical" "Net Routing")
+  list("Total Etch Length" "Total_Etch_Length" 29 "02_TotalEtch.html" "E" "Electrical" "Net Routing")
+  list("Differential Pair" "Differential_Pair" 34 "03_DifferentialPair.html" "E" "Electrical" "Net Routing")
+  list("Relative Propagation Delay" "Relative_Propagation_Delay" 30 "04_RelativeDelay.html" "E" "Electrical" "Net Routing")
+  list("Physical CSet All Layers" "All_Layers" 58 "05_PhysicalCSet.html" "C" "Physical" "\"Physical Constraint Set\"")
+  list("Physical Net All Layers" "All_Layers" 63 "06_PhysicalNet.html" "C" "Physical" "Net")
+  list("Spacing CSet All Layers" "All_Layers" 167 "07_SpacingCSet.html" "C" "Spacing" "\"Spacing Constraint Set\"")
+  list("Spacing Net All Layers" "All_Layers" 638 "08_SpacingNet.html" "C" "Spacing" "Net")
 )
+procedure(LRField(item n) nth(n item))
 
 procedure(LRSlash(path)
   let((result ch)
@@ -42,11 +50,11 @@ procedure(LRFail(message)
   )
 )
 
-procedure(LRWriteReplay(path boardName htmlFolder token)
-  prog((port title key number view frozen host target rootId ch)
+procedure(LRWriteReplay(path boardName htmlFolder token selected)
+  prog((port title key number view frozen host target rootId ch domain folder)
     port = outfile(path "w")
     unless(port return(nil))
-    fprintf(port "# LengthReport v0.21: generated from recorded CM QtSignal events.\n")
+    fprintf(port "# LengthReport v0.22: generated from recorded CM QtSignal events.\n")
     fprintf(port "version 17.4\nsetwindow pcb\ncmgr\n")
     fprintf(port "QtSignal m_domainSelector WS_Electrical itemSelectionChanged\n")
     fprintf(port "QtSignal m_dockWsQtWidgetContents m_domainSelector currentChanged\n")
@@ -57,7 +65,8 @@ procedure(LRWriteReplay(path boardName htmlFolder token)
       ch = substring(boardName i 1)
       rootId = strcat(rootId if(ch == " " then "_" else upperCase(ch)))
     )
-    foreach(item LRWorksheets
+    ; Electrical pages first (V21 sequence), then Physical/Spacing constraint pages.
+    foreach(item setof(x selected LRField(x 4) == "E")
       title = car(item)
       key = cadr(item)
       number = caddr(item)
@@ -88,6 +97,37 @@ procedure(LRWriteReplay(path boardName htmlFolder token)
       fprintf(port "QtSignal m_menuBar menuFile Triggered \"HTML File...\"\n")
       fprintf(port "QtSignal MainWindow ReportViewerDlg closed\n")
     )
+    ; Constraint pages: select, select root, expand rows, export. No Analyze.
+    ; Tree and view names from 261203A.scr. Spacing column groups are opened
+    ; with View > Show All Columns (header Show More/Hide clicks are not replayed).
+    foreach(item setof(x selected LRField(x 4) == "C")
+      title = car(item)
+      number = caddr(item)
+      host = sprintf(nil "CCMViewHost%d" number)
+      target = strcat(htmlFolder "/" cadddr(item))
+      domain = LRField(item 5)
+      folder = LRField(item 6)
+      fprintf(port "# Worksheet: %s\n" title)
+      fprintf(port "QtSignal m_dockWsQtWidgetContents m_domainSelector currentChanged %s\n" domain)
+      ; Same line split as the 17.4 recorder for quoted CSet folders.
+      if(substring(folder 1 1) == "\"" then
+        fprintf(port "QtSignal m_domainSelector WS_%s itemSelectionChanged %s +\n" domain folder)
+        fprintf(port "QtSignal \"All Layers\"\n")
+      else
+        fprintf(port "QtSignal m_domainSelector WS_%s itemSelectionChanged %s \"All Layers\"\n" domain folder)
+      )
+      fprintf(port "QtSignal m_domainSelector WS_%s itemClicked %s \"All Layers\"\n" domain folder)
+      fprintf(port "QtSignal %s tableWidget currentChanged \"%s\"\n" host boardName)
+      fprintf(port "QtSignal m_menuBar menuView Triggered \"Expand All Rows\"\n")
+      when(domain == "Spacing"
+        fprintf(port "QtSignal m_menuBar menuView Triggered \"Show All Columns\"\n")
+      )
+      fprintf(port "QtSignal menuFile menuExport Triggered \"HTML File...\"\n")
+      fprintf(port "QtSignal File AQFileDialog finished 1\n")
+      fprintf(port "QtFillin \"%s\"\n" target)
+      fprintf(port "QtSignal m_menuBar menuFile Triggered \"HTML File...\"\n")
+      fprintf(port "QtSignal MainWindow ReportViewerDlg closed\n")
+    )
     fprintf(port "setwindow cmgr\ncm exit\nsetwindow pcb\n")
     ; Runs only when the replay interpreter reaches the final command.
     ; This marker is NOT an independent CM analysis-completion signal.
@@ -98,12 +138,13 @@ procedure(LRWriteReplay(path boardName htmlFolder token)
 )
 
 procedure(LRReplayFinished(token)
-  prog((request job htmlFolder board boardName publisher command missing port)
+  prog((request job htmlFolder board boardName publisher command missing port selected)
     request = LRActive
     unless(request && token == car(request) return(nil))
     job = cadr(request)
     board = caddr(request)
     boardName = cadddr(request)
+    selected = nth(4 request)
     htmlFolder = strcat(job "/html")
     unless(stringp(axlGetDrawingName()) && LRSlash(axlGetDrawingName()) == board
       LRStatus(job "failed" "Active BRD changed during replay; Excel conversion was not started.")
@@ -112,11 +153,11 @@ procedure(LRReplayFinished(token)
       return(nil)
     )
     missing = nil
-    foreach(item LRWorksheets
+    foreach(item selected
       unless(isFile(strcat(htmlFolder "/" cadddr(item))) missing = t)
     )
     when(missing
-      LRStatus(job "failed" "Replay returned without all four HTML files. See generated replay.scr and Allegro Command.")
+      LRStatus(job "failed" "Replay returned without all selected HTML files. See generated replay.scr and Allegro Command.")
       LRActive = nil
       LRFail("LengthReport: one or more CM HTML exports are missing. No Excel was generated.")
       printf("LengthReport diagnostics: %s\n" job)
@@ -131,7 +172,7 @@ procedure(LRReplayFinished(token)
     )
     fprintf(port "%d\n" token)
     close(port)
-    LRStatus(job "replay-reached-end" "Four HTML files exist. Publisher will validate worksheet identity and contents; independent Analyze completion remains unverified.")
+    LRStatus(job "replay-reached-end" "All selected HTML files exist. Publisher will validate worksheet identity and contents; independent Analyze completion remains unverified.")
     publisher = strcat(llexport_home "/Publish-LengthReport.ps1")
     command = sprintf(nil "cmd /c start \"Length Report\" powershell.exe -NoLogo -NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File \"%s\" -JobDirectory \"%s\"" publisher job)
     LRActive = nil
@@ -165,12 +206,12 @@ procedure(LRRoutingSnapshot()
 )
 
 procedure(llexport()
-  prog((board folder boardName cut root job htmlFolder script port command posted n valid ch snapshot stats routingState decision)
+  prog((board folder boardName cut root job htmlFolder script port command posted n valid ch snapshot stats routingState decision line lines selected electrical)
     when(LRActive
       LRFail("LengthReport: a replay is pending. Use llreset only if that replay has stopped.")
       return(nil)
     )
-    foreach(name '("Publish-LengthReport.ps1" "Convert-LengthReport.ps1" "lengthreport_xlsx.ps1" "LengthReport-Files.ps1" "Notify-LengthReport.ps1" "LengthReport-Fast.cs" "Progress-LengthReport.ps1" "LengthReport-Routing.ps1")
+    foreach(name '("Publish-LengthReport.ps1" "Convert-LengthReport.ps1" "lengthreport_xlsx.ps1" "LengthReport-Files.ps1" "Notify-LengthReport.ps1" "LengthReport-Fast.cs" "Progress-LengthReport.ps1" "LengthReport-Routing.ps1" "LengthReport-Select.ps1")
       unless(isFile(strcat(llexport_home "/" name))
         printf("LengthReport: missing %s/%s. Install the whole package.\n" llexport_home name)
         LRFail("LengthReport: required tool files are missing. Install the whole package.")
@@ -224,6 +265,27 @@ procedure(llexport()
     unless(port LRFail("LengthReport: cannot write export request.") return(nil))
     fprintf(port "%s\n%s\n%d\n" board boardName LRSerial)
     close(port)
+    ; Synchronous worksheet selection. Writes LRSELECT1 + HTML names, or cancel.
+    command = sprintf(nil "powershell.exe -NoLogo -NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File \"%s/LengthReport-Select.ps1\" -SelectDirectory \"%s\"" llexport_home job)
+    system(command)
+    lines = nil
+    port = infile(strcat(job "/selection.txt"))
+    when(port
+      while(gets(line port) lines = append(lines list(car(parseString(line "\r\n")))))
+      close(port)
+    )
+    unless(car(lines) == "LRSELECT1"
+      LRStatus(job "cancelled" "Worksheet selection was cancelled or not completed. No CM replay was started.")
+      axlMsgPut("LengthReport: export cancelled at worksheet selection.")
+      return(nil)
+    )
+    selected = setof(item LRWorksheets member(cadddr(item) cdr(lines)))
+    unless(selected
+      LRStatus(job "cancelled" "No worksheet was selected. No CM replay was started.")
+      axlMsgPut("LengthReport: no worksheet selected.")
+      return(nil)
+    )
+    electrical = setof(item selected LRField(item 4) == "E")
     ; Read-only snapshot before CM replay. Failure is UNKNOWN, never complete.
     stats = nil
     snapshot = errset(LRRoutingSnapshot() t)
@@ -245,9 +307,15 @@ procedure(llexport()
       fprintf(port "-1\n-1\n-1\n")
     )
     close(port)
-    ; Synchronous standard Windows question. No CAD edits, routing or DRC changes.
-    command = sprintf(nil "powershell.exe -NoLogo -NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File \"%s/LengthReport-Routing.ps1\" -RoutingDirectory \"%s\" -RunRoutingPreflight" llexport_home job)
-    system(command)
+    if(electrical then
+      ; Synchronous standard Windows question. No CAD edits, routing or DRC changes.
+      command = sprintf(nil "powershell.exe -NoLogo -NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File \"%s/LengthReport-Routing.ps1\" -RoutingDirectory \"%s\" -RunRoutingPreflight" llexport_home job)
+      system(command)
+    else
+      ; Constraint pages only: routing state does not change constraint values; no question.
+      port = outfile(strcat(job "/routing_decision.txt") "w")
+      when(port fprintf(port "continue-constraint") close(port))
+    )
     decision = nil
     port = infile(strcat(job "/routing_decision.txt"))
     when(port gets(decision port) close(port))
@@ -262,10 +330,10 @@ procedure(llexport()
       return(nil)
     )
     script = strcat(job "/replay.scr")
-    unless(LRWriteReplay(script boardName htmlFolder LRSerial)
+    unless(LRWriteReplay(script boardName htmlFolder LRSerial selected)
       LRFail("LengthReport: cannot write CM replay script.") return(nil)
     )
-    LRActive = list(LRSerial job board boardName)
+    LRActive = list(LRSerial job board boardName selected)
     LRStatus(job "queued" "Native CM replay queued; no independent analysis-completion signal is available in these recordings.")
     ; Independent non-modal observer. Closing it never cancels replay/publication.
     command = sprintf(nil "cmd /c start \"Length Progress\" powershell.exe -NoLogo -NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File \"%s/Progress-LengthReport.ps1\" -JobDirectory \"%s\"" llexport_home job)
@@ -278,7 +346,7 @@ procedure(llexport()
       LRFail("LengthReport: could not start the native CM replay.")
       return(nil)
     )
-    printf("LengthReport V17: routing preflight passed; four current-item events; one Analyze per page.\n")
+    printf("LengthReport V22: %d page(s) selected; %d Electrical page(s) with one Analyze each.\n" length(selected) length(electrical))
     printf("LengthReport job: %s\n" job)
     return(t)
   )
@@ -294,4 +362,4 @@ procedure(llreset()
 
 axlCmdRegister("llexport" 'llexport ?cmdType "general")
 axlCmdRegister("llreset" 'llreset ?cmdType "general")
-printf("LengthReport V17 TEST loaded. Command: llexport. Routing warnings + four current-item events.\n")
+printf("LengthReport V22 TEST loaded. Command: llexport. Selectable Electrical/Physical/Spacing pages.\n")

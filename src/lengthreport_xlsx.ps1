@@ -1,4 +1,4 @@
-﻿# XLSX writer for LengthReport v0.21, Windows PowerShell 5.1 / .NET Framework.
+﻿# XLSX writer for LengthReport v0.22, Windows PowerShell 5.1 / .NET Framework.
 # Adapted from XYExcel v57: Escape-Xml, Add-ZipText, Text-Cell,
 # shared-string pooling, numeric cell writing, frozen views, and staged ZIP output.
 # The calling script owns report parsing and final publication.
@@ -91,10 +91,11 @@ function Value-Cell([string]$Address, $Value, $Colors) {
 function Report-SourceLine($Report) {
     return "Source: $($Report.File) | $($Report.Date) | $($Report.Board -replace '^-\s*','')"
 }
-function Report-NoteLine {
+function Report-NoteLine($Report=$null) {
+    if ($Report -and $Report.PSObject.Properties['Note'] -and $Report.Note) { return [string]$Report.Note }
     $v=Get-Variable -Name LengthReportBanner -Scope Script -ErrorAction SilentlyContinue
     if ($v -and $v.Value) { return [string]$v.Value }
-    return 'LengthReport V21 | Blank stays blank. Analyze completion is not independently certified.'
+    return 'LengthReport V22 | Blank stays blank. Analyze completion is not independently certified.'
 }
 function Write-LengthWorkbook($Reports, [string]$Temporary) {
     $script:sharedStringMap.Clear();$script:sharedStrings.Clear();$script:sharedPrefixes.Clear();$script:sharedStringCount=0
@@ -157,7 +158,7 @@ function Write-LengthWorkbook($Reports, [string]$Temporary) {
             for ($c=0;$c -lt $report.Width;$c++) { [void]$sheet.Append('<col min="'+($c+1)+'" max="'+($c+1)+'" width="'+$widths[$c].ToString('0.##',$script:culture)+'" customWidth="1"/>') }
             [void]$sheet.Append('</cols><sheetData><row r="1" ht="26" customHeight="1">'+(Text-Cell 'A1' $report.Title 3)+'</row>')
             [void]$sheet.Append('<row r="2" ht="20" customHeight="1">'+(Text-Cell 'A2' (Report-SourceLine $report) 4)+'</row>')
-            [void]$sheet.Append('<row r="3" ht="20" customHeight="1">'+(Text-Cell 'A3' (Report-NoteLine) 4)+'</row><row r="4" ht="12" customHeight="1"/><row r="5" ht="76" customHeight="1">')
+            [void]$sheet.Append('<row r="3" ht="20" customHeight="1">'+(Text-Cell 'A3' (Report-NoteLine $report) 4)+'</row><row r="4" ht="12" customHeight="1"/><row r="5" ht="76" customHeight="1">')
             for ($c=0;$c -lt $report.Width;$c++) { [void]$sheet.Append((Text-Cell ((Column-Name $c)+'5') $report.Headers[$c] (Color-Style 1 $report.HeaderColors[$c]))) }
             [void]$sheet.Append('</row>')
             $script:sharedStringCount += [LRFast]::AppendRows($sheet,$report.Rows,$report.CellColors,$report.Width,$widths,$script:colorStyles,$script:sharedStringMap,$script:sharedStrings,$script:sharedPrefixes)
@@ -249,7 +250,7 @@ function Test-LengthWorkbook([string]$Path,$Reports) {
             if ($cells.Count -ne 3+($report.Rows.Count+1)*$report.Width) { throw "Unexpected cell count: $($report.Sheet)" }
             Assert-XlsxValue $cells['A1'] $report.Title $shared ($report.Sheet+'!A1')
             Assert-XlsxValue $cells['A2'] (Report-SourceLine $report) $shared ($report.Sheet+'!A2')
-            Assert-XlsxValue $cells['A3'] (Report-NoteLine) $shared ($report.Sheet+'!A3')
+            Assert-XlsxValue $cells['A3'] (Report-NoteLine $report) $shared ($report.Sheet+'!A3')
             for ($c=0;$c -lt $report.Width;$c++) {
                 $address=(Column-Name $c)+'5'
                 Assert-XlsxValue $cells[$address] $report.Headers[$c] $shared ($report.Sheet+'!'+$address)

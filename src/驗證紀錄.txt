@@ -1,4 +1,20 @@
-﻿V17 離線驗證範圍
+﻿V22 離線驗證範圍
+
+1. 使用者提供 Allegro 17.4 S037 錄製檔 261203A.scr 與同板 4 份 HTML。
+2. 錄製解析：取得四頁的樹狀路徑與檢視編號（58／63／167／638）；
+   辨識出重複操作（Analyze ×3、Spacing 欄位 Show More／Hide、結尾收合與誤按 d）並排除。
+3. 以 Python 重現現有轉檔規則（3 列表頭合併、每列欄數一致、顏色格式、首列 Dsn）：
+   physical_A 120 列×19 欄、physical_B 2654×25、spacing_A 307×91、spacing_B 2654×101 均通過。
+4. V22 新規則：完整路徑辨識四頁正確；四份皆無收合列；
+   spacing_B 10 組欄位完整，spacing_A 缺 SMD Pin To 被正確攔下。
+5. 產生器比對：約束頁重播的每一行格式都出現在錄製檔中
+   （Physical CSet 的 itemClicked、Spacing 兩頁的 tableWidget currentChanged 為依同格式類推）。
+
+未驗證
+本環境沒有 Windows PowerShell，PowerShell 與 SKILL 只做人工檢查與括號平衡檢查；
+勾選視窗、Allegro 實機重播、Excel 寫出與逐格驗證需在 Windows／Allegro 上實測。
+
+V17 離線驗證範圍
 
 1. PowerShell 檔案全部完成語法解析。
 2. SKILL 括號／字串結構解析；受限產生器比對確認四頁重播僅保留

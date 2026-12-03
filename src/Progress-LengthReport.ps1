@@ -32,13 +32,18 @@ function Get-LengthProgress([string]$Directory) {
         $detail=Read-LengthProgressText (Join-Path $Directory 'progress.stage')
         if (!$detail) { $detail='正在啟動轉檔，請稍候。' }
     }
-    elseif ($p -eq 'validating') { $title='檢查輸出資料';$detail='正在檢查四份 HTML 與輸出位置。若同名，請留意覆蓋詢問視窗。' }
+    elseif ($p -eq 'validating') { $title='檢查輸出資料';$detail='正在檢查已選頁面的 HTML 與輸出位置。若同名，請留意覆蓋詢問視窗。' }
     elseif ([IO.File]::Exists((Join-Path $Directory 'replay.finished'))) { $title='準備轉檔';$detail='重播已到結尾，正在啟動來源檢查與 Excel 轉檔。' }
     else {
-        $names=@('01_MinMax.html','02_TotalEtch.html','03_DifferentialPair.html','04_RelativeDelay.html')
+        $names=@()
+        try {
+            $sel=Join-Path $Directory 'selection.txt'
+            if ([IO.File]::Exists($sel)) { $names=@([IO.File]::ReadAllLines($sel) | Select-Object -Skip 1 | Where-Object { $_.Trim() }) }
+        } catch { }
+        if (!$names.Count) { $names=@('01_MinMax.html','02_TotalEtch.html','03_DifferentialPair.html','04_RelativeDelay.html') }
         $count=0
         foreach ($name in $names) { if ([IO.File]::Exists((Join-Path $Directory ('html/'+$name)))) { $count++ } }
-        $detail="已建立 HTML：$count / 4 頁（檔案可能仍在寫入）。`r`nAllegro 正在處理分析、展開或匯出，無法取得內部分析百分比。"
+        $detail="已建立 HTML：$count / $($names.Count) 頁（檔案可能仍在寫入）。`r`nAllegro 正在處理分析、展開或匯出，無法取得內部分析百分比。"
     }
     return [pscustomobject]@{Title=$title;Detail=$detail;Done=$done;Failed=$failed}
 }

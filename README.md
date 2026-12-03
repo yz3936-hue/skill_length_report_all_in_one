@@ -1,33 +1,38 @@
 # LengthReport — Allegro 線長報表一鍵匯出
 
-Cadence Allegro 用的 SKILL 工具：輸入 `llexport`，自動把 Constraint Manager 四張工作表
-（Min/Max Propagation Delays、Total Etch Length、Differential Pair、Relative Propagation Delay）
-各 Analyze 一次並匯出，合成一份 Excel（保留 CM 顏色與階層縮排，逐格驗證），
-Analyze 前會先唯讀檢查配線狀態，未完成配線先警告。
+Cadence Allegro 用的 SKILL 工具：輸入 `llexport`，先勾選要匯出的 Constraint Manager 頁面，
+自動匯出後合成一份 Excel（保留 CM 顏色與階層縮排，逐格驗證）。可選的頁面：
 
-> **V21 為測試版**：已做離線驗證，尚未在 Allegro 17.4／25.1 實機執行。請先用板子副本測試。
+| 類別 | 頁面 | 處理方式 |
+|---|---|---|
+| 線長分析（Electrical） | Min/Max Propagation Delays、Total Etch Length、Differential Pair、Relative Propagation Delay | 每頁 Analyze 一次；Analyze 前唯讀檢查配線狀態，未完成配線先警告 |
+| 約束設定值（V22 新增） | Physical › Physical Constraint Set › All Layers、Physical › Net › All Layers、Spacing › Spacing Constraint Set › All Layers、Spacing › Net › All Layers | 不跑 Analyze；展開全部列，Spacing 頁展開全部欄位 |
+
+> **V22 為測試版**：已做離線驗證，尚未在 Allegro 17.4／25.1 實機執行。請先用板子副本測試。
 
 ## 下載最新版
 
-**最新版：V21（測試版）** → [releases/LengthReport_v21.zip](releases/LengthReport_v21.zip)
+**最新版：V22（測試版）** → [releases/LengthReport_v22.zip](releases/LengthReport_v22.zip)
+
+上一版：[V21](releases/LengthReport_v21.zip)（只有線長四頁、沒有勾選視窗）
 
 在 GitHub 網頁點上面的連結，再按右上角的「Download raw file」（下載圖示）即可下載。
-解壓後請先看裡面的 `使用說明.txt` 與 `V21更新說明.txt`。
+解壓後請先看裡面的 `使用說明.txt` 與 `V22更新說明.txt`。
 
 ## 快速安裝
 
-1. 將完整資料夾解壓到 `C:/Cadence/LengthReport_v21`（不要只複製 .il，也不要混用舊版檔案）
+1. 將完整資料夾解壓到 `C:/Cadence/LengthReport_v22`（不要只複製 .il，也不要混用舊版檔案）
 2. 放其他位置時，修改 `lengthreport.il` 開頭的 `llexport_home`（路徑用 `/`，存檔維持 ASCII、無 BOM）
-3. Allegro 指令列輸入 `skill load("C:/Cadence/LengthReport_v21/lengthreport.il")`
-4. 輸入 `llexport` 開始匯出
+3. Allegro 指令列輸入 `skill load("C:/Cadence/LengthReport_v22/lengthreport.il")`
+4. 輸入 `llexport`，在跳出的視窗勾選要匯出的頁面後按「開始匯出」（會記住上次的勾選）
 
-下拉選單已指向 `llexport` 的不用改選單；但 `allegro.ilinit` 或選單若會先載入舊版 .il，要把路徑改成 V21。
+下拉選單已指向 `llexport` 的不用改選單；但 `allegro.ilinit` 或選單若會先載入舊版 .il，要把路徑改成 V22。
 
 ## 指令
 
 | 指令 | 用途 |
 |---|---|
-| `llexport` | 匯出線長報表（四頁 → 一份 Excel） |
+| `llexport` | 勾選頁面後匯出（勾幾頁 → 一份 Excel 幾個分頁） |
 | `llreset` | 重播卡住且確定已停止時，清除「匯出進行中」狀態 |
 
 ## 輸出位置
@@ -35,7 +40,7 @@ Analyze 前會先唯讀檢查配線狀態，未完成配線先警告。
 | 位置 | 內容 |
 |---|---|
 | `<BRD 資料夾>/length/板名_length.xlsx` | 正式報表（同名選「否」依序 `_A`、`_B`…） |
-| `<BRD 資料夾>/length/板名_length_DRAFT.xlsx` | 未完成配線、明確同意後產出的草稿 |
+| `<BRD 資料夾>/length/板名_length_DRAFT.xlsx` | 有勾線長頁、配線未完成且明確同意後產出的草稿（只勾約束頁不會有草稿） |
 | `<BRD 資料夾>/length_work/run_XXX/` | 每次執行的 HTML、配線狀態與診斷紀錄，回報問題請附整個資料夾 |
 
 ## 板子檔名規則
@@ -49,7 +54,7 @@ Analyze 前會先唯讀檢查配線狀態，未完成配線先警告。
 | 位置 | 內容 |
 |---|---|
 | `releases/` | 每一版的壓縮檔，下載這裡的就好 |
-| `src/` | 最新版的原始檔，方便在網頁上直接看內容與每版差異 |
+| `src/` | 最新版（V22）的原始檔，方便在網頁上直接看內容與每版差異 |
 | `docs/` | 簡報 |
 
 ## 簡報
@@ -61,6 +66,7 @@ Analyze 前會先唯讀檢查配線狀態，未完成配線先警告。
 
 | 版本 | 重點 |
 |---|---|
+| V22 | 匯出前跳勾選視窗（記住上次）；新增 Physical／Spacing 的 CSet 與 Net All Layers 四頁（不跑 Analyze）；約束頁以完整路徑辨識，列未全展開或 Spacing 欄位群組缺少就停止；只勾約束頁不問配線狀態 |
 | V21 | 依 Allegro 17.4 S037 手動錄製修正 CM 板名定位：右鍵列識別碼轉大寫、每個空格換一個底線；僅離線比對錄製事件 |
 | V20 | 檔名允許中間連續半形空格；HTML 解析保留 Dsn 名稱內部空格，板名仍精確比對 |
 | V19 | 檔名允許中間單一半形空格 |

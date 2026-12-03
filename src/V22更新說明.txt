@@ -1,0 +1,52 @@
+﻿LengthReport V22 — 匯出頁面可勾選＋新增 Physical／Spacing 四頁（測試版）
+
+這版做什麼
+1. 輸入 llexport 後先跳出「選擇要匯出的頁面」視窗，可勾選 8 頁：
+   線長分析（Electrical，每頁 Analyze 一次）
+     Min/Max Propagation Delays、Total Etch Length、Differential Pair、Relative Propagation Delay
+   約束設定值（不需 Analyze）
+     Physical › Physical Constraint Set › All Layers
+     Physical › Net › All Layers
+     Spacing › Spacing Constraint Set › All Layers
+     Spacing › Net › All Layers
+   有「全選」「全不選」「只選線長四頁」按鈕；至少要勾一頁。按「取消」或關閉視窗＝不匯出。
+2. 第一次預設只勾原本線長四頁；之後記住上次勾選（存在 %APPDATA%\LengthReport\last_selection.txt，
+   刪掉這個檔就回到預設）。
+3. 勾了幾頁，Excel 就有幾個分頁，檔名與存放位置不變（BRD 同層 length\板名_length.xlsx）。
+   新分頁名稱：Phys CSet All Layers、Phys Net All Layers、Spacing CSet All Layers、Spacing Net All Layers。
+4. 約束頁不執行 Analyze，只做：切頁 → 選板名列 → View › Expand All Rows →（Spacing 頁再加
+   View › Show All Columns）→ 匯出 HTML。
+5. 只勾約束頁時不跳配線狀態警告（約束設定值不受配線影響），也不會產生草稿。
+   有勾任何線長頁時，配線警告、草稿規則與 V21 完全相同；草稿標記只加在線長頁的 A1。
+6. 約束頁的 A3 說明為「約束設定值：CM 匯出當下的設定，未執行 Analyze」。
+
+新增的安全檢查（約束頁）
+- 以 HTML 內 Worksheet Name 的完整路徑辨識（四頁最後一段都叫 All Layers，不能只看最後一段）。
+- 任何一列仍是收合狀態（未全部展開）→ 停止，不發布。
+- Spacing 兩頁必須 10 組欄位都展開（Line To、Thru Pin To、SMD Pin To、Test Pin To、Thru Via To、
+  BB Via To、Test Via To、Shape To、Bond Finger To、Hole To），缺任何一組 → 停止，不發布。
+  （錄製檔 261203A 的 Spacing CSet 匯出就因為誤按 Hide Column Group 少了 SMD Pin To，這項檢查會攔下。）
+- 匯出頁數必須等於勾選頁數；板名比對、逐格數值／顏色／縮排驗證與 V21 相同。
+
+注意
+- Show All Columns 會讓 CM 的 Spacing 頁之後保持「全部欄位展開」的顯示方式，只影響畫面，不改約束值。
+- Net 頁每格常見「3.00:0.00:2.30:…」這種多層合併值，照 CM 原樣以文字輸出，不拆欄。
+- Spacing Net 頁很大（範例板 2654 列 × 101 欄，HTML 約 44 MB），匯出與轉檔會比線長頁久。
+
+實作依據
+CM 介面名稱來自 Allegro 17.4 S037 手動錄製 261203A.scr（X3_E3S_16B154_5LP5x32b_PFail_V1_261016A）：
+  Physical CSet = CCMViewHost58、Physical Net = 63、Spacing CSet = 167、Spacing Net = 638
+  樹狀路徑：WS_Physical／WS_Spacing + "Physical Constraint Set"／"Spacing Constraint Set"／Net + "All Layers"
+錄製中的重複操作（Physical Net 連按 3 次 Analyze、Spacing CSet 欄位標題 Show More／Hide、
+結尾 Collapse All Rows 與誤按 d 鍵）都沒有放進重播。
+
+已驗證／未驗證
+已驗證（離線）：使用者提供的 4 份 HTML 以現有轉檔規則解析成功（欄數一致、表頭合併、顏色、Dsn 列）；
+  新增的頁面辨識、未展開列檢查、Spacing 欄位群組檢查依規則測試，spacing_A（少 SMD Pin To）正確被攔下。
+未驗證：Windows PowerShell 實機、勾選視窗畫面、Allegro 實機重播。
+  檢視編號 58／63／167／638 只出現在這一次錄製；若其他板或其他電腦編號不同，重播會停在該頁，
+  請回傳整個 length_work\run_XXX 資料夾。
+
+安裝與還原
+完整資料夾放到 C:/Cadence/LengthReport_v22，skill load("C:/Cadence/LengthReport_v22/lengthreport.il")，再輸入 llexport。
+要退回 V21：重新載入 V21 的 lengthreport.il 或重開 Allegro。V21 檔案未修改。
