@@ -1,4 +1,4 @@
-﻿LengthReport V22 — 匯出頁面可勾選＋新增 Physical／Spacing 四頁（測試版）
+﻿LengthReport V22 — 匯出頁面可勾選＋新增 Physical／Spacing 四頁（已驗證）
 
 這版做什麼
 1. 輸入 llexport 後先跳出「選擇要匯出的頁面」視窗，可勾選 8 頁：
@@ -41,12 +41,11 @@ CM 介面名稱來自 Allegro 17.4 S037 手動錄製 261203A.scr（X3_E3S_16B154
 結尾 Collapse All Rows 與誤按 d 鍵）都沒有放進重播。
 
 已驗證／未驗證
-已驗證（實機，17.4 S037）：只勾約束四頁，自動匯出結果與同板手動匯出逐格一致（詳見 驗證紀錄.txt）。
+已驗證（實機）：8 頁混合匯出、只勾約束頁、勾選視窗取消、換板、家裡與公司電腦、Allegro 17.4 與 25.1 皆通過；
+  只勾約束四頁的結果與同板手動匯出逐格一致（詳見 驗證紀錄.txt）。
 已驗證（離線）：使用者提供的 4 份 HTML 以現有轉檔規則解析成功（欄數一致、表頭合併、顏色、Dsn 列）；
   新增的頁面辨識、未展開列檢查、Spacing 欄位群組檢查依規則測試，spacing_A（少 SMD Pin To）正確被攔下。
-未驗證：8 頁混合匯出、勾選視窗按取消、其他板子／電腦、Allegro 25.1。
-  檢視編號 58／63／167／638 只出現在這一次錄製；若其他板或其他電腦編號不同，重播會停在該頁，
-  請回傳整個 length_work\run_XXX 資料夾。
+若之後某一頁重播停住（例如 Allegro 改版後 CM 介面編號變動），請回傳整個 length_work\run_XXX 資料夾。
 
 安裝與還原
 完整資料夾放到 C:/Cadence/LengthReport_v22，skill load("C:/Cadence/LengthReport_v22/lengthreport.il")，再輸入 llexport。
